@@ -1,14 +1,25 @@
 /** The speech player owns the foreground. This mix contains only the room. */
-export function playRoom(context: AudioContext) {
+export function playRoom(
+  context: AudioContext,
+  audioDir = new URL(import.meta.env.BASE_URL + 'audio/', document.baseURI),
+) {
   const controller = new AbortController()
   const timers = new Set<number>()
   const room = context.createGain()
   room.connect(context.destination)
 
-  const path = (name: string) =>
-    import.meta.env.BASE_URL + 'audio/' + name + '.mp3'
+  let feedback = false
+  let belch: AudioBuffer | undefined
+  function scheduleBurps() {
+    if (feedback && belch) schedule([belch], 0.3, 8000, 16000)
+  }
+  const path = (name: string) => new URL(name + '.mp3', audioDir).href
   function setRoomVolume() {
-    room.gain.setTargetAtTime(document.hidden ? 0 : 1, context.currentTime, 0.1)
+    room.gain.setTargetAtTime(
+      document.hidden ? 0 : feedback ? 0.72 : 1,
+      context.currentTime,
+      0.1,
+    )
   }
   setRoomVolume()
   document.addEventListener('visibilitychange', setRoomVolume)
@@ -65,9 +76,11 @@ export function playRoom(context: AudioContext) {
     const buffers = results.flatMap(r =>
       r.status === 'fulfilled' ? [r.value] : [],
     )
+    if (results[0]?.status === 'fulfilled') belch = results[0].value
     schedule(buffers, 0.3, 30000, 65000)
+    scheduleBurps()
   })
-  return () => {
+  function stop() {
     controller.abort()
     document.removeEventListener('visibilitychange', setRoomVolume)
     for (const timer of timers) clearTimeout(timer)
@@ -78,4 +91,11 @@ export function playRoom(context: AudioContext) {
     }
     room.disconnect()
   }
+  function enterFeedback() {
+    if (feedback) return
+    feedback = true
+    setRoomVolume()
+    scheduleBurps()
+  }
+  return {stop, enterFeedback}
 }

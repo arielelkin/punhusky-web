@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import type {Joke} from '../shared/jokes'
 import {fetchJokes} from './fetch-jokes'
 import {drawJoke} from './joke-deck'
+import {Feedback} from './feedback'
 import {playRoom} from './room-audio'
 import './stage.css'
 
@@ -97,8 +98,7 @@ function Performer({
             comic.key === 'mona'
               ? undefined
               : ({
-                  '--silhouette':
-                    `url("${new URL(import.meta.env.BASE_URL + 'cast/masks/' + comic.key + '_' + pose + '.svg', document.baseURI).href}")`,
+                  '--silhouette': `url("${new URL(import.meta.env.BASE_URL + 'cast/masks/' + comic.key + '_' + pose + '.svg', document.baseURI).href}")`,
                 } as CSSProperties)
           }
           src={
@@ -135,7 +135,13 @@ function Club() {
     phase: audioCheck,
     previous: -1,
   })
-  const [departing, setDeparting] = useState(false)
+  const [exit, setExit] = useState<
+    'seated' | 'speaking' | 'walking' | 'feedback'
+  >('seated')
+  const departing = exit !== 'seated'
+  const mix = useRef<ReturnType<typeof playRoom> | null>(null)
+  const exitAudio = useRef<HTMLAudioElement>(null)
+  const [exitReady, setExitReady] = useState(false)
   const [prompt, setPrompt] = useState('')
   const retry = useRef<() => void>(() => {})
   const roomContext = useRef<AudioContext | null>(null)
@@ -179,14 +185,15 @@ function Club() {
     }
   }, [])
   const {joke, actor, phase} = show
-  const roomOpen = phase !== audioCheck && phase !== endOfSet && !departing
+  const roomOpen = phase !== audioCheck
   useEffect(() => {
     const context = roomContext.current
     if (!roomOpen || !context) return
-    const stop = playRoom(context)
+    mix.current = playRoom(context)
     return () => {
-      stop()
-      void context.close()
+      mix.current?.stop()
+      mix.current = null
+      if (context.state !== 'closed') void context.close()
       roomContext.current = null
     }
   }, [roomOpen])
@@ -303,7 +310,8 @@ function Club() {
       lean += (current - lean) * (1 - Math.exp(-elapsed / 0.16))
       stage.current?.style.setProperty('--lean', String(lean))
       if (actor === 0 && phase === 2) {
-        const angle = 2.8 * Math.sin(audio.currentTime * 2 * Math.PI / 0.7) * lean
+        const angle =
+          2.8 * Math.sin((audio.currentTime * 2 * Math.PI) / 0.7) * lean
         stage.current?.style.setProperty('--laugh-turn', angle + 'deg')
       }
       if (!audio.ended && active) frame = requestAnimationFrame(bend)
@@ -384,46 +392,65 @@ function Club() {
     }
   }, [show, actor, joke, line, phase, departing])
   useEffect(() => {
-    if (!departing) return
-    const audio = player.current!
+    const audio = exitAudio.current!
     const worker = new Worker(
       new URL('./exit-voice.worker.ts', import.meta.url),
       {type: 'module'},
     )
     let url = ''
-    let active = true
-    const navigate = () => {
-      if (active) location.assign(import.meta.env.BASE_URL + 'feedback/')
-    }
-    const walk = new Promise<void>(resolve => window.setTimeout(resolve, 2000))
-    const spoken = new Promise<void>(resolve => {
-      worker.onmessage = ({data}) => {
-        if (!active) return
-        url = URL.createObjectURL(new Blob([data], {type: 'audio/wav'}))
-        audio.src = url
-        audio.onended = () => resolve()
-        audio.onerror = () => resolve()
-        audio.play().catch(() => resolve())
-      }
-      worker.onerror = () => resolve()
-      worker.postMessage(null)
-    })
-    void Promise.all([walk, spoken]).then(navigate)
-    const timeout = window.setTimeout(navigate, 6000)
-    return () => {
-      active = false
-      clearTimeout(timeout)
+    audio.oncanplay = () => setExitReady(true)
+    audio.onerror = () => setExitReady(true)
+    worker.onmessage = ({data}) => {
+      url = URL.createObjectURL(new Blob([data], {type: 'audio/wav'}))
+      audio.src = url
       worker.terminate()
-      audio.onended = null
-      audio.onerror = null
+    }
+    worker.onerror = () => setExitReady(true)
+    worker.postMessage(null)
+    return () => {
+      worker.terminate()
       audio.pause()
+      audio.oncanplay = audio.onerror = null
       if (url) URL.revokeObjectURL(url)
     }
-  }, [departing])
+  }, [])
+
+  function leave() {
+    if (departing) return
+    const audio = exitAudio.current!
+    player.current?.pause()
+    setExit('speaking')
+    const walk = () => setExit('walking')
+    audio.onended = audio.onerror = walk
+    if (audio.src) void audio.play().catch(walk)
+    else walk()
+  }
+  useEffect(() => {
+    if (exit !== 'walking') return
+    const timer = window.setTimeout(() => {
+      mix.current?.enterFeedback()
+      history.pushState(null, '', import.meta.env.BASE_URL + 'feedback/')
+      setExit('feedback')
+    }, 2000)
+    return () => clearTimeout(timer)
+  }, [exit])
+  if (exit === 'feedback')
+    return (
+      <Feedback
+        onContinue={() => {
+          mix.current?.stop()
+          mix.current = null
+          if (roomContext.current) void roomContext.current.close()
+          roomContext.current = null
+        }}
+      />
+    )
   return (
     <main
       ref={stage}
-      className={'stage phase' + phase + (departing ? ' departing' : '')}
+      className={
+        'stage phase' + phase + (exit === 'walking' ? ' departing' : '')
+      }
       style={
         {
           '--crossing': crossingMs + 'ms',
@@ -508,11 +535,14 @@ function Club() {
           r/3amjokes · u/{joke.author} ↗
         </a>
       )}
-      {(show.previous >= 0 || phase === endOfSet) && !departing && (
-        <button className='leave' onClick={() => setDeparting(true)}>
-          Stand up and leave
-        </button>
-      )}
+      {(show.previous >= 0 || phase === endOfSet) &&
+        !departing &&
+        exitReady && (
+          <button className='leave' onClick={leave}>
+            Stand up and leave
+          </button>
+        )}
+      <audio ref={exitAudio} preload='auto' />
       <audio ref={player} preload='auto' />
     </main>
   )
