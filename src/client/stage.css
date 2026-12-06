@@ -19,7 +19,7 @@
 .stage {
   isolation: isolate;
   position: relative;
-  min-height: 580px;
+  min-height: 0;
   height: 100svh;
   overflow: hidden;
   text-align: center;
@@ -112,13 +112,19 @@
 }
 @keyframes walk-in {
   from {
-    translate: -110vw 0;
+    translate: -75vw 0;
+  }
+  45% {
+    translate: -23vw 0;
   }
   to {
     translate: 0 0;
   }
 }
 @keyframes walk-out {
+  45% {
+    translate: 23vw 0;
+  }
   from {
     translate: 0 0;
   }
@@ -263,17 +269,6 @@ button {
   font: bold 0.94rem system-ui;
   cursor: pointer;
 }
-.source {
-  position: absolute;
-  bottom: 2%;
-  left: 0;
-  right: 0;
-  margin: auto;
-  width: fit-content;
-  font: 0.72rem system-ui;
-  color: #d4c3bf;
-  text-underline-offset: 3px;
-}
 @keyframes sway {
   from {
     transform: rotate(var(--tilt));
@@ -283,9 +278,6 @@ button {
   }
 }
 @media (max-width: 650px) {
-  .stage {
-    min-height: 490px;
-  }
   .audience {
     left: -37%;
     right: -37%;
@@ -530,8 +522,9 @@ button {
   border-radius: 40%;
 }
 .leave {
-  position: absolute;
-  z-index: 2;
+  position: fixed;
+  min-height: 44px;
+  z-index: 5;
   bottom: max(9px, env(safe-area-inset-bottom));
   left: max(12px, env(safe-area-inset-left));
   padding: 0.7rem 0.85rem;
@@ -547,12 +540,6 @@ button {
   border-color: #ffddb4;
 }
 @media (max-width: 650px) {
-  .source {
-    left: auto;
-    right: 12px;
-    max-width: 48%;
-    text-align: right;
-  }
   .subtitles {
     bottom: max(10%, 3.6rem);
   }
@@ -584,42 +571,38 @@ button {
 .performer.husky {
   --nose: 0.496;
 }
-.performer.husky:has(.laughs),
-.performer.husky:has(.tells) {
+.performer.husky.pose-laughs,
+.performer.husky.pose-tells {
   --nose: 0.482;
 }
 .performer.teddy {
-  --portrait-height: min(calc(26cqh / 0.49), 112vw);
+  /* Crown-to-chin fractions measured on each original photograph. */
+  --head-height: min(15cqh, 22vw);
+  --head-fraction: 0.69;
+  --portrait-height: calc(var(--head-height) / var(--head-fraction));
   --nose: 0.51;
-}
-.performer.teddy .steps {
-  width: calc(var(--portrait-height) * 619 / 850);
-  overflow: clip;
-}
-.performer.teddy img {
-  justify-self: center;
 }
 .performer.mona {
   --portrait-height: min(calc(33cqh / (1 - var(--nose))), 124vw);
 }
 .phase2 .husky.standing img {
-  transform: rotate(var(--laugh-turn, 0deg)) perspective(650px) rotateX(calc(-5deg * var(--lean, 0)))
+  transform: rotate(var(--laugh-turn, 0deg)) perspective(650px)
+    rotateX(calc(-5deg * var(--lean, 0)))
     translateY(calc(3.5px * var(--lean, 0)));
 }
-.performer.teddy:has(.tells) {
+.performer.teddy.pose-tells {
   --nose: 0.45;
+  --head-fraction: 0.24;
 }
-.performer.teddy:has(.tells) .steps {
-  width: max-content;
-}
-.performer.mona:has(.tells) {
+.performer.mona.pose-tells {
   --nose: 0.37;
   --portrait-height: min(calc(33cqh / (1 - var(--nose))), 70vw);
 }
-.performer.teddy:has(.laughs) {
+.performer.teddy.pose-laughs {
   --nose: 0.321;
+  --head-fraction: 0.46;
 }
-.performer.mona:has(.laughs) {
+.performer.mona.pose-laughs {
   --nose: 0.31;
 }
 .departing {
@@ -643,16 +626,32 @@ button {
   --rise-by: 25vh;
   --slide-by: 130vw;
 }
-.departing .subtitles,
-.departing .source {
+.departing .subtitles {
   opacity: 0;
 }
-.departing::after {
-  content: '';
+.club-feedback {
   position: absolute;
   inset: 0;
-  background: #160e16;
-  animation: exit-dark 2s both;
+  z-index: 6;
+  overflow-y: auto;
+  background: #23131d;
+}
+.club-feedback.walking {
+  animation: pan-to-feedback 2s both;
+}
+@keyframes pan-to-feedback {
+  0%,
+  38% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+.in-feedback > :not(.club-feedback),
+.performer.offstage,
+.performer img[hidden] {
+  display: none;
 }
 @keyframes exit-view {
   0% {
@@ -664,15 +663,6 @@ button {
   }
   100% {
     transform: translate(var(--slide-by), var(--rise-by));
-  }
-}
-@keyframes exit-dark {
-  0%,
-  65% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
   }
 }
 .camera {

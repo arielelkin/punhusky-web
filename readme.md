@@ -6,6 +6,6 @@ Run `npm ci` and `npm run dev` for the standalone club. The club plays each line
 
 The standalone site fetches r/3amjokes posts at launch and again when it needs fresh material. It queries Arctic Shift’s public Reddit index for 100 posts before a randomly chosen date, filters for playable two-part jokes, then draws randomly from the highest-scoring third. It needs no server or API key. Archive scores and availability depend on the index.
 
-The Reddit edition fetches directly from the all-time, yearly and monthly Reddit top listings using Devvit-managed authentication. Both editions remember post IDs and text fingerprints in this browser to avoid repeats, link to the original post, and offer a retry when a feed fails or has no unheard material. Run `npm run playtest` for a test installation. The moderator menu can create a club post.
+The Reddit edition fetches directly from the all-time, yearly and monthly Reddit top listings using Devvit-managed authentication. Both editions remember post IDs and text fingerprints in this browser to avoid repeats and offer a retry when a feed fails or has no unheard material. Run `npm run playtest` for a test installation. The moderator menu can create a club post.
 
 See the [acknowledgements](acknowledgements.md) for audio, art, and typography credits.

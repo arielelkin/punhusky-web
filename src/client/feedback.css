@@ -23,7 +23,7 @@
   outline: 2px solid;
   outline-offset: 0.15em;
 }
-.feedback-screen main {
+.feedback-screen section {
   max-width: 39rem;
   padding: 1.6rem;
 }

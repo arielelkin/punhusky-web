@@ -18,7 +18,7 @@ export function Feedback({onContinue}: {onContinue?: () => void}) {
   }
   return (
     <div className='feedback-screen'>
-      <main>
+      <section>
         <h1>Thank you for visiting our comedy club.</h1>
         <p>We’re glad you spent part of your evening with us.</p>
         <p>
@@ -27,16 +27,16 @@ export function Feedback({onContinue}: {onContinue?: () => void}) {
           the next person in your seat.
         </p>
         <nav>
-          <a onClick={follow} href='../thank-you/'>
+          <a onClick={follow} href='./thank-you/'>
             <span aria-hidden='true'>✍️</span>
             Click here to leave a review
           </a>
-          <a onClick={follow} href='../thank-you/'>
+          <a onClick={follow} href='./thank-you/'>
             <span aria-hidden='true'>🚶</span>
             Click here to continue with your life
           </a>
         </nav>
-      </main>
+      </section>
     </div>
   )
 }

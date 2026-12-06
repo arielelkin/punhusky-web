@@ -74,6 +74,22 @@ const usherWalkMs = 1400
 const dimMs = 1250
 const crossingMs = 2200
 const poses = ['asks', 'tells', 'laughs'] as const
+const portraits = cast.map(comic =>
+  poses.map(pose => {
+    const base = import.meta.env.BASE_URL + 'cast/'
+    return {
+      src: base + comic.key + '_' + pose + '.webp',
+      mask:
+        comic.key === 'mona'
+          ? undefined
+          : new URL(
+              base + 'masks/' + comic.key + '_' + pose + '.svg',
+              document.baseURI,
+            ).href,
+    }
+  }),
+)
+
 function Performer({
   actor,
   phase,
@@ -83,33 +99,27 @@ function Performer({
   phase: number
   motion: string
 }) {
-  const comic = cast[actor]!
   const pose = poses[Math.max(phase, 0)]!
   return (
     <div
-      className={'performer ' + comic.key + ' ' + motion}
-      aria-hidden={motion === 'leaving'}
+      className={`performer ${cast[actor]!.key} ${motion} pose-${pose}`}
+      aria-hidden={motion !== 'standing'}
     >
       <div className='steps'>
-        <img
-          alt={comic.name}
-          className={pose}
-          style={
-            comic.key === 'mona'
-              ? undefined
-              : ({
-                  '--silhouette': `url("${new URL(import.meta.env.BASE_URL + 'cast/masks/' + comic.key + '_' + pose + '.svg', document.baseURI).href}")`,
-                } as CSSProperties)
-          }
-          src={
-            import.meta.env.BASE_URL +
-            'cast/' +
-            comic.key +
-            '_' +
-            pose +
-            '.webp'
-          }
-        />
+        {portraits[actor]!.map(({src, mask}, i) => (
+          <img
+            key={src}
+            src={src}
+            alt={cast[actor]!.name}
+            className={poses[i]}
+            hidden={pose !== poses[i]}
+            style={
+              mask
+                ? ({'--silhouette': `url("${mask}")`} as CSSProperties)
+                : undefined
+            }
+          />
+        ))}
       </div>
     </div>
   )
@@ -141,7 +151,8 @@ function Club() {
   const departing = exit !== 'seated'
   const mix = useRef<ReturnType<typeof playRoom> | null>(null)
   const exitAudio = useRef<HTMLAudioElement>(null)
-  const [exitReady, setExitReady] = useState(false)
+  const exitRequested = useRef(false)
+  const masks = useRef<HTMLImageElement[]>([])
   const [prompt, setPrompt] = useState('')
   const retry = useRef<() => void>(() => {})
   const roomContext = useRef<AudioContext | null>(null)
@@ -207,6 +218,12 @@ function Club() {
   const comic = cast[actor]!
   const line = [joke?.setup, joke?.punchline, comic.laugh][phase]!
   useEffect(() => {
+    masks.current = portraits.flat().flatMap(({mask}) => {
+      if (!mask) return []
+      const image = new Image()
+      image.src = mask
+      return [image]
+    })
     requestSet()
     return () => controller.current?.abort()
   }, [])
@@ -269,11 +286,36 @@ function Club() {
         audio.src = import.meta.env.BASE_URL + 'audio/applause.mp3'
         void audio.play().catch(() => {})
       }
+      let active = true
+      async function enter() {
+        if (phase === dimLights) {
+          const images =
+            stage.current!.querySelectorAll<HTMLImageElement>('.performer img')
+          try {
+            await Promise.all(
+              [...Array.from(images), ...masks.current].map(image =>
+                image.decode(),
+              ),
+            )
+          } catch {
+            if (active) {
+              setPrompt('Tap to reload the stage.')
+              retry.current = () => location.reload()
+            }
+            return
+          }
+        }
+        if (active)
+          setShow({...show, phase: phase === usherExit ? dimLights : -1})
+      }
       const timer = window.setTimeout(
-        () => setShow({...show, phase: phase === usherExit ? dimLights : -1}),
+        enter,
         phase === usherExit ? usherWalkMs : dimMs,
       )
-      return () => clearTimeout(timer)
+      return () => {
+        active = false
+        clearTimeout(timer)
+      }
     }
     if (phase === -1) {
       let active = true
@@ -344,7 +386,17 @@ function Club() {
     }
     async function prepare() {
       try {
-        const {renderLine} = await import('./voice')
+        const image = stage.current!.querySelector<HTMLImageElement>(
+          '.standing img:not([hidden])',
+        )!
+        const [{renderLine}] = await Promise.all([
+          import('./voice'),
+          image.decode(),
+        ])
+        await new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+
         if (!active) return
         const track = renderLine(line, actor, phase === 2)
         url = track.url
@@ -398,14 +450,20 @@ function Club() {
       {type: 'module'},
     )
     let url = ''
-    audio.oncanplay = () => setExitReady(true)
-    audio.onerror = () => setExitReady(true)
+    audio.preservesPitch = false
+    audio.defaultPlaybackRate = 0.72
+    audio.playbackRate = 0.72
     worker.onmessage = ({data}) => {
       url = URL.createObjectURL(new Blob([data], {type: 'audio/wav'}))
       audio.src = url
+      if (exitRequested.current)
+        void audio.play().catch(() => setExit('walking'))
       worker.terminate()
     }
-    worker.onerror = () => setExitReady(true)
+    worker.onerror = () => {
+      audio.dataset.unavailable = 'true'
+      if (exitRequested.current) setExit('walking')
+    }
     worker.postMessage(null)
     return () => {
       worker.terminate()
@@ -418,38 +476,33 @@ function Club() {
   function leave() {
     if (departing) return
     const audio = exitAudio.current!
+    exitRequested.current = true
     player.current?.pause()
     setExit('speaking')
     const walk = () => setExit('walking')
     audio.onended = audio.onerror = walk
     if (audio.src) void audio.play().catch(walk)
-    else walk()
+    else if (audio.dataset.unavailable) walk()
   }
   useEffect(() => {
     if (exit !== 'walking') return
     const timer = window.setTimeout(() => {
       mix.current?.enterFeedback()
-      history.pushState(null, '', import.meta.env.BASE_URL + 'feedback/')
       setExit('feedback')
     }, 2000)
     return () => clearTimeout(timer)
   }, [exit])
-  if (exit === 'feedback')
-    return (
-      <Feedback
-        onContinue={() => {
-          mix.current?.stop()
-          mix.current = null
-          if (roomContext.current) void roomContext.current.close()
-          roomContext.current = null
-        }}
-      />
-    )
   return (
     <main
       ref={stage}
       className={
-        'stage phase' + phase + (exit === 'walking' ? ' departing' : '')
+        'stage phase' +
+        phase +
+        (exit === 'walking'
+          ? ' departing'
+          : exit === 'feedback'
+            ? ' in-feedback'
+            : '')
       }
       style={
         {
@@ -464,22 +517,26 @@ function Club() {
           <h1 className='sign'>
             PunHusky <span>Comedy Club</span>
           </h1>
-          {phase === -1 && show.previous >= 0 && (
-            <Performer
-              key={show.previous}
-              actor={show.previous}
-              phase={2}
-              motion='leaving'
-            />
-          )}
-          {phase >= -1 && phase < endOfSet && (
-            <Performer
-              key={actor}
-              actor={actor}
-              phase={phase}
-              motion={phase === -1 ? 'entering' : 'standing'}
-            />
-          )}
+          {cast.map((comic, i) => {
+            const onstage = i === actor && phase >= -1 && phase < endOfSet
+            const exiting = phase === -1 && i === show.previous
+            return (
+              <Performer
+                key={comic.key}
+                actor={i}
+                phase={exiting ? 2 : onstage ? phase : 0}
+                motion={
+                  exiting
+                    ? 'leaving'
+                    : onstage
+                      ? phase === -1
+                        ? 'entering'
+                        : 'standing'
+                      : 'offstage'
+                }
+              />
+            )
+          })}
         </div>
         <Audience />
       </div>
@@ -525,23 +582,23 @@ function Club() {
           phase >= 0 && <p key={line}>{line}</p>
         )}
       </section>
-      {joke && phase >= 0 && phase < endOfSet && (
-        <a
-          className='source'
-          href={'https://www.reddit.com/comments/' + joke.id}
-          target='_blank'
-          rel='noreferrer'
-        >
-          r/3amjokes · u/{joke.author} ↗
-        </a>
+      {(show.previous >= 0 || phase === endOfSet) && !departing && (
+        <button className='leave' onClick={leave}>
+          Stand up and leave
+        </button>
       )}
-      {(show.previous >= 0 || phase === endOfSet) &&
-        !departing &&
-        exitReady && (
-          <button className='leave' onClick={leave}>
-            Stand up and leave
-          </button>
-        )}
+      {(exit === 'walking' || exit === 'feedback') && (
+        <div className={'club-feedback ' + exit} inert={exit === 'walking'}>
+          <Feedback
+            onContinue={() => {
+              mix.current?.stop()
+              mix.current = null
+              if (roomContext.current) void roomContext.current.close()
+              roomContext.current = null
+            }}
+          />
+        </div>
+      )}
       <audio ref={exitAudio} preload='auto' />
       <audio ref={player} preload='auto' />
     </main>
