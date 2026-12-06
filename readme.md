@@ -8,6 +8,4 @@ The standalone site fetches r/3amjokes posts at launch and again when it needs f
 
 The Reddit edition fetches directly from the all-time, yearly and monthly Reddit top listings using Devvit-managed authentication. Both editions remember post IDs and text fingerprints in this browser to avoid repeats, link to the original post, and offer a retry when a feed fails or has no unheard material. Run `npm run playtest` for a test installation. The moderator menu can create a club post.
 
-Portraits come from the original arielelkin/punhusky iOS app.
-
-The sign uses Audiowide by Astigmatic, bundled under the SIL Open Font License (public/fonts/OFL.txt). The room recordings are edited CC0 clips from Freesound: [Applause, small audience by nervousneal](https://freesound.org/people/nervousneal/sounds/500977/), and [Person coughing by Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/806703/).
+See the [acknowledgements](acknowledgements.md) for audio, art, and typography credits.
