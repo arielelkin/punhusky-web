@@ -583,6 +583,9 @@ button {
   --portrait-height: calc(var(--head-height) / var(--head-fraction));
   --nose: 0.51;
 }
+.performer.teddy.pose-asks {
+  --portrait-height: calc(var(--head-height) * 1.15 / var(--head-fraction));
+}
 .performer.mona {
   --portrait-height: min(calc(33cqh / (1 - var(--nose))), 124vw);
 }
