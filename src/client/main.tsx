@@ -145,6 +145,7 @@ function Club() {
     phase: audioCheck,
     previous: -1,
   })
+  const [captionedShow, setCaptionedShow] = useState<typeof show | null>(null)
   const [exit, setExit] = useState<
     'seated' | 'speaking' | 'walking' | 'feedback'
   >('seated')
@@ -412,6 +413,8 @@ function Club() {
       }
     }
     audio.onplaying = () => {
+      if (!active || !url || audio.currentSrc !== url) return
+      setCaptionedShow(show)
       if (
         envelope.length &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -579,7 +582,7 @@ function Club() {
             </button>
           </>
         ) : (
-          phase >= 0 && <p key={line}>{line}</p>
+          !departing && captionedShow === show && <p key={line}>{line}</p>
         )}
       </section>
       {(show.previous >= 0 || phase === endOfSet) && !departing && (
