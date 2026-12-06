@@ -98,13 +98,7 @@ function Performer({
               ? undefined
               : ({
                   '--silhouette':
-                    'url(' +
-                    import.meta.env.BASE_URL +
-                    'cast/masks/' +
-                    comic.key +
-                    '_' +
-                    pose +
-                    '.svg)',
+                    `url("${new URL(import.meta.env.BASE_URL + 'cast/masks/' + comic.key + '_' + pose + '.svg', document.baseURI).href}")`,
                 } as CSSProperties)
           }
           src={
@@ -221,14 +215,15 @@ function Club() {
           setPrompt('Click here to enable sound to hear the comedians.')
           return
         }
-        if (window.AudioContext) {
-          roomContext.current ??= new AudioContext()
-          void roomContext.current.resume().catch(() => {})
-        }
         audio
           .play()
           .then(() => {
-            if (active && !quiet()) setPrompt('')
+            if (!active || quiet()) return
+            if (window.AudioContext) {
+              roomContext.current ??= new AudioContext()
+              void roomContext.current.resume().catch(() => {})
+            }
+            setPrompt('')
           })
           .catch(error => {
             if (active && error.name !== 'AbortError')

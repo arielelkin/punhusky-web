@@ -5,6 +5,8 @@ type IndexedPost = {
   author: string
   title: string
   selftext: string
+  over_18: boolean
+  spoiler: boolean
   score: number
   subreddit: string
 }
@@ -20,24 +22,46 @@ export async function fetchJokes(signal: AbortSignal): Promise<Joke[]> {
   // then choose the highest-scoring playable posts within that sample.
   const earliest = Date.UTC(2015, 0, 1)
   const latest = Date.now() - 3 * 86400000
-  const before = Math.floor(
-    (earliest + Math.random() * (latest - earliest)) / 1000,
-  )
-  const url = new URL('https://arctic-shift.photon-reddit.com/api/posts/search')
-  url.search = new URLSearchParams({
-    subreddit: '3amjokes',
-    before: String(before),
-    limit: '100',
-    over_18: 'false',
-    spoiler: 'false',
-    fields: 'id,title,selftext,author,score,subreddit',
-  }).toString()
-  const response = await fetch(url, options)
-  if (!response.ok) throw Error('Joke index unavailable')
-  const {data} = (await response.json()) as {data: IndexedPost[]}
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const url = new URL('https://arctic-shift.photon-reddit.com/api/posts/search')
+    url.search = new URLSearchParams({
+      subreddit: '3amjokes',
+      limit: '50',
+      fields: 'id,title,selftext,author,score,subreddit,over_18,spoiler',
+    }).toString()
+    if (attempt < 2) {
+      const before = Math.floor((earliest + Math.random() * (latest - earliest)) / 1000)
+      url.searchParams.set('before', String(before))
+    }
+    const request = new AbortController()
+    const abort = () => request.abort()
+    signal.throwIfAborted()
+    signal.addEventListener('abort', abort, {once: true})
+    const timeout = setTimeout(abort, 4000)
+    try {
+      const response = await fetch(url, {...options, signal: request.signal})
+      if (response.ok) {
+        const {data} = (await response.json()) as {data: IndexedPost[]}
+        const jokes = selectJokes(data)
+        if (jokes.length || attempt === 2) return jokes
+      }
+    } catch (error) {
+      if (signal.aborted || attempt === 2) throw error
+    } finally {
+      clearTimeout(timeout)
+      signal.removeEventListener('abort', abort)
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 750))
+  }
+  throw Error('Joke index unavailable')
+}
+
+function selectJokes(data: IndexedPost[]): Joke[] {
   const candidates = data.filter(
     p =>
       p.subreddit?.toLowerCase() === '3amjokes' &&
+      !p.over_18 &&
+      !p.spoiler &&
       p.author &&
       p.author !== '[deleted]' &&
       p.score > 1 &&
