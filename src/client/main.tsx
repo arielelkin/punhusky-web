@@ -454,8 +454,8 @@ function Club() {
     )
     let url = ''
     audio.preservesPitch = false
-    audio.defaultPlaybackRate = 0.72
-    audio.playbackRate = 0.72
+    audio.defaultPlaybackRate = 0.76
+    audio.playbackRate = audio.defaultPlaybackRate
     worker.onmessage = ({data}) => {
       url = URL.createObjectURL(new Blob([data], {type: 'audio/wav'}))
       audio.src = url
