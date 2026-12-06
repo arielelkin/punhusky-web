@@ -201,6 +201,15 @@
   background: var(--coat);
   box-shadow: inset 1px 3px 2px var(--rim);
 }
+/* Keep the seated sightline stable as the rows spread across wide screens. */
+@media (min-width: 900px) and (min-aspect-ratio: 3/2) {
+  .person i {
+    inset-inline: 0;
+    margin-inline: auto;
+    max-height: 17.5svh;
+    max-width: 19svh;
+  }
+}
 .person i:after {
   content: '';
   position: absolute;
