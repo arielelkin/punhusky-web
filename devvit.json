@@ -1,0 +1,32 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "punhusky",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "inline": true,
+        "entry": "index.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "[punhusky] New Post",
+        "description": "Create a new punhusky post.",
+        "location": "subreddit",
+        "endpoint": "/internal/on/menu/new-post",
+        "forUserType": "moderator"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "npm run build:reddit",
+    "dev": "npm run build:reddit"
+  }
+}

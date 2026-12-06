@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Thank you · PunHusky Comedy Club</title>
+    <style>
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      background: #120d14;
+      color: white;
+      font: 1rem system-ui;
+    }
+    video {
+      display: block;
+      width: 100%;
+      height: 100svh;
+      object-fit: contain;
+    }
+    a {
+      color: inherit;
+    }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+    import {playThankYou} from '/src/client/thank-you.ts'
+    playThankYou()
+    </script>
+  </body>
+</html>
