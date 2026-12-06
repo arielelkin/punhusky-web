@@ -6,7 +6,7 @@ export function playThankYou() {
   video.src = 'https://cdn.mtdv.me/video/skibidi.mp4'
   video.setAttribute('aria-label', 'Thank you')
   video.style.cssText =
-    'display:block;width:100%;height:100svh;object-fit:contain;background:#120d14'
+    'position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;object-fit:contain;background:#120d14'
   document.title = 'Thank you · PunHusky Comedy Club'
   document.body.replaceChildren(video)
   void video

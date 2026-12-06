@@ -159,7 +159,11 @@ function Club() {
   const roomContext = useRef<AudioContext | null>(null)
   const stage = useRef<HTMLElement>(null)
   const player = useRef<HTMLAudioElement>(null)
+  const {joke, actor, phase} = show
+  const usherVisible = !departing && (phase === audioCheck || phase === usherExit || Boolean(prompt))
+  const cameraEnabled = !usherVisible && !departing
   useEffect(() => {
+    if (!cameraEnabled) return
     const room = stage.current!
     const touchOnly = matchMedia('(pointer: coarse)')
     let zoom = 1
@@ -194,9 +198,9 @@ function Club() {
     return () => {
       room.removeEventListener('wheel', onWheel)
       touchOnly.removeEventListener('change', reset)
+      reset()
     }
-  }, [])
-  const {joke, actor, phase} = show
+  }, [cameraEnabled])
   const roomOpen = phase !== audioCheck
   useEffect(() => {
     const context = roomContext.current
@@ -237,7 +241,7 @@ function Club() {
       function check() {
         if (quiet()) {
           audio.pause()
-          setPrompt('Click here to enable sound to hear the comedians.')
+          setPrompt('Turn on sound')
           return
         }
         audio
@@ -254,8 +258,8 @@ function Club() {
             if (active && error.name !== 'AbortError')
               setPrompt(
                 error.name === 'NotAllowedError'
-                  ? 'Click here to enable sound to hear the comedians.'
-                  : 'Psst… tap to retry sound.',
+                  ? 'Turn on sound'
+                  : 'Retry sound',
               )
           })
       }
@@ -300,7 +304,7 @@ function Club() {
             )
           } catch {
             if (active) {
-              setPrompt('Tap to reload the stage.')
+              setPrompt('Reload the stage')
               retry.current = () => location.reload()
             }
             return
@@ -380,8 +384,8 @@ function Club() {
           if (active)
             setPrompt(
               error.name === 'NotAllowedError'
-                ? 'Click here to enable sound to hear the comedians.'
-                : 'Psst… tap to retry sound.',
+                ? 'Turn on sound'
+                : 'Retry sound',
             )
         })
     }
@@ -408,7 +412,7 @@ function Club() {
       } catch {
         if (active) {
           retry.current = prepare
-          setPrompt('Psst… tap to retry sound.')
+          setPrompt('Retry sound')
         }
       }
     }
@@ -430,7 +434,7 @@ function Club() {
       timer = window.setTimeout(advance, [680, 380, 1650][phase])
     }
     audio.onerror = () => {
-      if (active) setPrompt('Psst… tap to retry sound.')
+      if (active) setPrompt('Retry sound')
     }
     void prepare()
     return () => {
@@ -547,19 +551,14 @@ function Club() {
         className={'house-light' + (phase <= usherExit ? ' bright' : '')}
         aria-hidden='true'
       />
-      {(phase === audioCheck || phase === usherExit || prompt) && (
+      {usherVisible && (
         <div
           className={'usher-position' + (phase === usherExit ? ' walking' : '')}
         >
-          <div className='attendant' aria-hidden='true'>
-            <span>🤫</span>
-            <i />
-            <b />
-          </div>
+          <img className='attendant' src={import.meta.env.BASE_URL + 'cast/usher.webp'} alt='' />
           {prompt && (
             <button className='usher' onClick={() => retry.current()}>
               {prompt}
-              <small>Check your device volume, too.</small>
             </button>
           )}
         </div>

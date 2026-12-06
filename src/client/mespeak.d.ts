@@ -8,6 +8,7 @@ declare module 'mespeak' {
         voice: string
         speed: number
         pitch: number
+        amplitude?: number
         rawdata: 'arraybuffer'
       },
     ): ArrayBuffer

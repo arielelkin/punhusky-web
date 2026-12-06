@@ -318,23 +318,6 @@ button {
   transform: perspective(650px) rotateX(calc(-3deg * var(--lean, 0)))
     translateY(calc(2px * var(--lean, 0)));
 }
-.usher {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  text-align: left;
-  color: #3e252a;
-  background: #ffebc9;
-  border-radius: 1rem 1rem 1rem 0.2rem;
-  padding: 0.65rem 1rem 0.65rem 0.7rem;
-  box-shadow: 0 4px 16px #130a10aa;
-}
-.usher small {
-  display: block;
-  margin-top: 0.18rem;
-  font: normal 0.78rem system-ui;
-}
-
 .phase2 .mona.standing img {
   transform-origin: center;
   transform: rotate(calc(1.4deg * var(--lean, 0)));
@@ -343,113 +326,95 @@ button {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, #ffeac1, #ffd3a1 68%, #f0b887);
-  mix-blend-mode: screen;
+  background: #100a10;
   opacity: 0;
   transition: opacity var(--dim) ease-in-out;
 }
 .house-light.bright {
-  opacity: 0.19;
+  opacity: 0.79;
+}
+html:has(.usher-position),
+body:has(.usher-position) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.stage:has(.usher-position) {
+  touch-action: pinch-zoom;
 }
 .usher-position {
   position: absolute;
   z-index: 3;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: max-content;
-  max-width: 92%;
+  bottom: -1px;
+  left: 44%;
+  transform: translateX(-50%);
+  height: min(57svh, 65vw, 29rem);
+  aspect-ratio: 542 / 650;
+}
+.attendant {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.usher-position::before {
+  content: '';
+  position: absolute;
+  width: 72%;
+  height: 7%;
+  left: 59%;
+  top: 92%;
+  background: radial-gradient(ellipse, #dda55e55, #b0804228 42%, transparent 72%);
+  transform: rotate(12deg);
+  pointer-events: none;
+}
+.usher {
+  /* Rest the lower edge of the button along the raised palm. */
+  position: absolute;
+  left: 91%;
+  bottom: 53.5%;
+  transform: translateX(-50%) rotate(-12deg);
+  transform-origin: bottom center;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border: 1px solid #b5815f;
+  border-radius: 0.4rem;
+  background: #482032;
+  color: #fff1d9;
+  font: 600 0.95rem / 1.3 system-ui;
+  white-space: nowrap;
+}
+.usher:hover {
+  background: #602b40;
+}
+.usher:focus-visible {
+  outline: 2px solid #ffe4bb;
+  outline-offset: 4px;
+}
+.usher-position.walking::before {
+  animation: aisle-sweep var(--walk) ease-out both;
+}
+.usher-position.walking .attendant {
+  transform-origin: 50% 100%;
+  animation: usher-waddle calc(var(--walk) / 4) ease-in-out 4;
+}
+@keyframes usher-waddle {
+  25% { transform: translateY(-4px) rotate(4deg); }
+  75% { transform: translateY(-4px) rotate(-4deg); }
 }
 .usher-position.walking {
   animation: usher-exit var(--walk) ease-in both;
 }
+@keyframes aisle-sweep {
+  to { transform: translateX(90%) rotate(-7deg); }
+}
 @keyframes usher-exit {
-  to {
-    translate: 65vw 0;
+  30% { opacity: 1; }
+  to { translate: 65vw 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .usher-position.walking, .usher-position.walking::before, .usher-position.walking .attendant {
+    animation: none;
   }
-}
-.attendant {
-  position: relative;
-  width: auto;
-  aspect-ratio: 49 / 80;
-  height: clamp(112px, 21svh, 152px);
-  flex-shrink: 0;
-  transform-origin: 50% 100%;
-}
-.attendant span {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 8%;
-  font-size: clamp(46px, 8.66svh, 63px);
-  line-height: 1;
-}
-.attendant:before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset: 35% 10% 18.75%;
-  border-radius: 12px 12px 5px 5px;
-  background: linear-gradient(85deg, #632339, #b74655 44%, #702238);
-  border: 1px solid #e8bb7e;
-  box-shadow: inset 0 -4px #b99260;
-}
-.attendant i,
-.attendant b {
-  position: absolute;
-  bottom: 0;
-  left: 24.5%;
-  width: 18.4%;
-  height: 32.5%;
-  background: #312331;
-  border-radius: 2px 2px 4px 4px;
-  transform-origin: top;
-}
-.attendant b {
-  left: 55%;
-}
-.walking .attendant {
-  animation: usher-step 0.32s ease-in-out infinite alternate;
-}
-.walking .attendant i,
-.walking .attendant b {
-  animation: stride 0.32s ease-in-out infinite alternate;
-}
-.walking .attendant b {
-  animation-direction: alternate-reverse;
-}
-@keyframes stride {
-  from {
-    rotate: -19deg;
-  }
-  to {
-    rotate: 19deg;
-  }
-}
-@keyframes usher-step {
-  to {
-    transform: translateY(-2px) rotate(2deg);
-  }
-}
-.usher-position .usher {
-  margin: 0;
-  display: block;
-}
-
-.usher:focus-visible {
-  outline: 3px solid white;
-  outline-offset: 4px;
-}
-.usher-position .usher {
-  position: absolute;
-  top: calc(100% + 0.55rem);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 90vw;
 }
 /* The nearest seats rise into the sightline on either side of the stage. */
 .audience {

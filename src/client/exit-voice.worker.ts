@@ -7,7 +7,8 @@ self.onmessage = () => {
   engine.loadVoice(english)
   const wave = engine.speak('Fuck this.', {
     voice: english.voice_id,
-    pitch: 1,
+    pitch: 35,
+    amplitude: 140,
     speed: 122,
     rawdata: 'arraybuffer',
   })
