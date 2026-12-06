@@ -603,8 +603,18 @@ button {
   --portrait-height: min(calc(33cqh / (1 - var(--nose))), 124vw);
 }
 .phase2 .husky.standing img {
-  transform: perspective(650px) rotateX(calc(-5deg * var(--lean, 0)))
+  transform: rotate(var(--laugh-turn, 0deg)) perspective(650px) rotateX(calc(-5deg * var(--lean, 0)))
     translateY(calc(3.5px * var(--lean, 0)));
+}
+.performer.teddy:has(.tells) {
+  --nose: 0.45;
+}
+.performer.teddy:has(.tells) .steps {
+  width: max-content;
+}
+.performer.mona:has(.tells) {
+  --nose: 0.37;
+  --portrait-height: min(calc(33cqh / (1 - var(--nose))), 70vw);
 }
 .performer.teddy:has(.laughs) {
   --nose: 0.321;

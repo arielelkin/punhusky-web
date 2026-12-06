@@ -83,7 +83,7 @@ function Performer({
   motion: string
 }) {
   const comic = cast[actor]!
-  const pose = phase === 1 && actor !== 0 ? 'asks' : poses[Math.max(phase, 0)]!
+  const pose = poses[Math.max(phase, 0)]!
   return (
     <div
       className={'performer ' + comic.key + ' ' + motion}
@@ -302,6 +302,10 @@ function Club() {
       lastMotionTime = audio.currentTime
       lean += (current - lean) * (1 - Math.exp(-elapsed / 0.16))
       stage.current?.style.setProperty('--lean', String(lean))
+      if (actor === 0 && phase === 2) {
+        const angle = 2.8 * Math.sin(audio.currentTime * 2 * Math.PI / 0.7) * lean
+        stage.current?.style.setProperty('--laugh-turn', angle + 'deg')
+      }
       if (!audio.ended && active) frame = requestAnimationFrame(bend)
     }
     function advance() {
@@ -359,6 +363,7 @@ function Club() {
     audio.onended = () => {
       cancelAnimationFrame(frame)
       stage.current?.style.removeProperty('--lean')
+      stage.current?.style.removeProperty('--laugh-turn')
       timer = window.setTimeout(advance, [680, 380, 1650][phase])
     }
     audio.onerror = () => {
@@ -370,6 +375,7 @@ function Club() {
       clearTimeout(timer)
       cancelAnimationFrame(frame)
       stage.current?.style.removeProperty('--lean')
+      stage.current?.style.removeProperty('--laugh-turn')
       audio.onplaying = null
       audio.onended = null
       audio.onerror = null
