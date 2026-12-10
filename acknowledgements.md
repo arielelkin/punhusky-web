@@ -2,7 +2,7 @@
 
 - Jokes by the authors of [r/3amjokes](https://www.reddit.com/r/3amjokes/), fetched through [Arctic Shift](https://github.com/ArthurHeitmann/arctic_shift) on the web and [Devvit](https://developers.reddit.com/) on Reddit.
 - Portraits from the [original PunHusky app](https://github.com/arielelkin/punhusky).
-- Voices by [meSpeak](https://www.masswerk.at/mespeak/). Sign lettering in [Audiowide by Astigmatic](https://fonts.google.com/specimen/Audiowide).
+- Sign lettering in [Audiowide by Astigmatic](https://fonts.google.com/specimen/Audiowide).
 
 ## Freesound recordings
 

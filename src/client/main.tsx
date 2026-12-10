@@ -5,13 +5,14 @@ import {fetchJokes} from './fetch-jokes'
 import {drawJoke} from './joke-deck'
 import {Feedback} from './feedback'
 import {playRoom} from './room-audio'
+import {makeLine} from './voice'
 import './stage.css'
 
 const cast = [
   {key: 'husky', name: 'PunHusky', laugh: 'Huehuehuehue.'},
   {key: 'mona', name: 'Mona Lisa', laugh: 'Ha. Ha. Ha.'},
   {key: 'teddy', name: 'Teddy Roosevelt', laugh: 'Hahahahahaha.'},
-]
+] as const
 function AudienceMember({row, i}: {row: number; i: number}) {
   const [watching, setWatching] = useState(false)
   useEffect(() => {
@@ -66,6 +67,11 @@ function Audience() {
   )
 }
 
+const loadFailureJokes = [
+  {setup: 'The punchlines are stuck in the cloud.', punchline: 'Forecast says dry humor.'},
+  {setup: 'My jokes got caught in the cache.', punchline: 'I can’t cache a break.'},
+  {setup: 'My jokes hit a wireless glitch.', punchline: 'No connection with this audience.'},
+]
 const endOfSet = 3
 const audioCheck = -4
 const usherExit = -3
@@ -140,10 +146,11 @@ function Club() {
       .finally(() => clearTimeout(timer))
   }
   const [show, setShow] = useState({
-    joke: undefined as Joke | undefined,
+    joke: undefined as Pick<Joke, 'setup' | 'punchline'> | undefined,
     actor: 0,
     phase: audioCheck,
     previous: -1,
+    retryingSet: false,
   })
   const [captionedShow, setCaptionedShow] = useState<typeof show | null>(null)
   const [exit, setExit] = useState<
@@ -151,8 +158,6 @@ function Club() {
   >('seated')
   const departing = exit !== 'seated'
   const mix = useRef<ReturnType<typeof playRoom> | null>(null)
-  const exitAudio = useRef<HTMLAudioElement>(null)
-  const exitRequested = useRef(false)
   const masks = useRef<HTMLImageElement[]>([])
   const [prompt, setPrompt] = useState('')
   const retry = useRef<() => void>(() => {})
@@ -223,6 +228,7 @@ function Club() {
   const comic = cast[actor]!
   const line = [joke?.setup, joke?.punchline, comic.laugh][phase]!
   useEffect(() => {
+    window.speechSynthesis?.getVoices()
     masks.current = portraits.flat().flatMap(({mask}) => {
       if (!mask) return []
       const image = new Image()
@@ -332,7 +338,13 @@ function Club() {
           if (!active) return
           feed.current = null
           setFeedError(!pool)
-          deck.current = pool ?? []
+          if (!pool) {
+            const choices = loadFailureJokes.filter(joke => joke !== show.joke)
+            const joke = choices[Math.floor(Math.random() * choices.length)]!
+            setShow({...show, joke, phase: 0})
+            return
+          }
+          deck.current = pool
           next = drawJoke(deck.current)
         }
         setShow({...show, joke: next ?? show.joke, phase: next ? 0 : endOfSet})
@@ -342,155 +354,102 @@ function Club() {
         clearTimeout(timer)
       }
     }
-    const audio = player.current!
     let active = true
-    let url = ''
+    let speech: SpeechSynthesisUtterance | undefined
     let timer: number
     let frame = 0
-    let envelope: number[] = []
-    let lean = 0
-    let lastMotionTime = 0
-    function bend() {
-      const current = envelope[Math.floor(audio.currentTime * 50)] ?? 0
-      const elapsed = Math.max(0, audio.currentTime - lastMotionTime)
-      lastMotionTime = audio.currentTime
-      lean += (current - lean) * (1 - Math.exp(-elapsed / 0.16))
+    function animateLaugh(start: number) {
+      const elapsed = (performance.now() - start) / 1000
+      const lean = Math.sin(elapsed * Math.PI * 3) ** 2
       stage.current?.style.setProperty('--lean', String(lean))
-      if (actor === 0 && phase === 2) {
-        const angle =
-          2.8 * Math.sin((audio.currentTime * 2 * Math.PI) / 0.7) * lean
-        stage.current?.style.setProperty('--laugh-turn', angle + 'deg')
-      }
-      if (!audio.ended && active) frame = requestAnimationFrame(bend)
+      if (actor === 0)
+        stage.current?.style.setProperty('--laugh-turn', 2.8 * Math.sin(elapsed * 9) * lean + 'deg')
+      frame = requestAnimationFrame(() => animateLaugh(start))
+    }
+    function stopMotion() {
+      cancelAnimationFrame(frame)
+      stage.current?.style.removeProperty('--lean')
+      stage.current?.style.removeProperty('--laugh-turn')
     }
     function advance() {
-      if (phase < 2) setShow({...show, phase: phase + 1})
+      if (phase < 2 || feedError) setShow({...show, phase: phase + 1})
       else {
         setShow({
           ...show,
           actor: (actor + 1) % cast.length,
           phase: -1,
           previous: actor,
+          retryingSet: false,
         })
       }
     }
     function play() {
-      audio
-        .play()
-        .then(() => {
-          if (active) setPrompt('')
-        })
-        .catch(error => {
-          if (active)
-            setPrompt(
-              error.name === 'NotAllowedError'
-                ? 'Turn on sound'
-                : 'Retry sound',
-            )
-        })
-    }
-    async function prepare() {
-      try {
-        const image = stage.current!.querySelector<HTMLImageElement>(
-          '.standing img:not([hidden])',
-        )!
-        const [{renderLine}] = await Promise.all([
-          import('./voice'),
-          image.decode(),
-        ])
-        await new Promise<void>(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        )
-
+      if (!active) return
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+        readLine()
+        return
+      }
+      speech = makeLine(line, comic.key)
+      speech.onstart = () => {
         if (!active) return
-        const track = renderLine(line, actor, phase === 2)
-        url = track.url
-        envelope = track.envelope
-        audio.src = url
-        retry.current = play
-        play()
-      } catch {
-        if (active) {
-          retry.current = prepare
-          setPrompt('Retry sound')
-        }
+        setPrompt('')
+        setCaptionedShow(show)
+        if (phase === 2 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          animateLaugh(performance.now())
       }
+      speech.onend = () => {
+        if (!active) return
+        stopMotion()
+        timer = window.setTimeout(advance, [680, 380, 1650][phase])
+      }
+      speech.onerror = event => {
+        if (!active) return
+        stopMotion()
+        if (event.error === 'not-allowed') setPrompt('Turn on sound')
+        else readLine()
+      }
+      retry.current = play
+      window.speechSynthesis.speak(speech)
     }
-    audio.onplaying = () => {
-      if (!active || !url || audio.currentSrc !== url) return
+    function readLine() {
       setCaptionedShow(show)
-      if (
-        envelope.length &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        cancelAnimationFrame(frame)
-        bend()
+      setPrompt('Voice unavailable · Continue')
+      retry.current = () => {
+        setPrompt('')
+        advance()
       }
     }
-    audio.onended = () => {
-      cancelAnimationFrame(frame)
-      stage.current?.style.removeProperty('--lean')
-      stage.current?.style.removeProperty('--laugh-turn')
-      timer = window.setTimeout(advance, [680, 380, 1650][phase])
-    }
-    audio.onerror = () => {
-      if (active) setPrompt('Retry sound')
-    }
-    void prepare()
+    play()
     return () => {
       active = false
       clearTimeout(timer)
-      cancelAnimationFrame(frame)
-      stage.current?.style.removeProperty('--lean')
-      stage.current?.style.removeProperty('--laugh-turn')
-      audio.onplaying = null
-      audio.onended = null
-      audio.onerror = null
-      audio.pause()
-      if (url) URL.revokeObjectURL(url)
+      stopMotion()
+      if (speech) {
+        speech.onstart = speech.onend = speech.onerror = null
+        window.speechSynthesis.cancel()
+      }
     }
-  }, [show, actor, joke, line, phase, departing])
-  useEffect(() => {
-    const audio = exitAudio.current!
-    const worker = new Worker(
-      new URL('./exit-voice.worker.ts', import.meta.url),
-      {type: 'module'},
-    )
-    let url = ''
-    audio.preservesPitch = false
-    audio.defaultPlaybackRate = 0.76
-    audio.playbackRate = audio.defaultPlaybackRate
-    worker.onmessage = ({data}) => {
-      url = URL.createObjectURL(new Blob([data], {type: 'audio/wav'}))
-      audio.src = url
-      if (exitRequested.current)
-        void audio.play().catch(() => setExit('walking'))
-      worker.terminate()
-    }
-    worker.onerror = () => {
-      audio.dataset.unavailable = 'true'
-      if (exitRequested.current) setExit('walking')
-    }
-    worker.postMessage(null)
-    return () => {
-      worker.terminate()
-      audio.pause()
-      audio.oncanplay = audio.onerror = null
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [])
-
+  }, [show, actor, joke, line, phase, departing, comic.key, feedError])
   function leave() {
     if (departing) return
-    const audio = exitAudio.current!
-    exitRequested.current = true
     player.current?.pause()
     setExit('speaking')
-    const walk = () => setExit('walking')
-    audio.onended = audio.onerror = walk
-    if (audio.src) void audio.play().catch(walk)
-    else if (audio.dataset.unavailable) walk()
   }
+  useEffect(() => {
+    if (exit !== 'speaking') return
+    const walk = () => setExit('walking')
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      walk()
+      return
+    }
+    const speech = makeLine('Fuck this.', 'exit')
+    speech.onend = speech.onerror = walk
+    window.speechSynthesis.speak(speech)
+    return () => {
+      speech.onend = speech.onerror = null
+      window.speechSynthesis.cancel()
+    }
+  }, [exit])
   useEffect(() => {
     if (exit !== 'walking') return
     const timer = window.setTimeout(() => {
@@ -526,7 +485,7 @@ function Club() {
           </h1>
           {cast.map((comic, i) => {
             const onstage = i === actor && phase >= -1 && phase < endOfSet
-            const exiting = phase === -1 && i === show.previous
+            const exiting = phase === -1 && !show.retryingSet && i === show.previous
             return (
               <Performer
                 key={comic.key}
@@ -566,15 +525,12 @@ function Club() {
       <section className='subtitles' aria-live='polite'>
         {phase === endOfSet ? (
           <>
-            <p>
-              {feedError
-                ? 'The joke feed is unavailable.'
-                : 'No unheard jokes in this batch.'}
-            </p>
+            {!feedError && <p>No unheard jokes in this batch.</p>}
             <button
+              aria-label={feedError ? 'Fetch another set. Jokes failed to load.' : undefined}
               onClick={() => {
                 requestSet()
-                setShow({...show, phase: -1})
+                setShow({...show, phase: -1, retryingSet: true})
               }}
             >
               Fetch another set
@@ -601,7 +557,6 @@ function Club() {
           />
         </div>
       )}
-      <audio ref={exitAudio} preload='auto' />
       <audio ref={player} preload='auto' />
     </main>
   )

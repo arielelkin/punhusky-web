@@ -29,13 +29,13 @@ export async function fetchJokes(signal: AbortSignal): Promise<Joke[]> {
       limit: '50',
       fields: 'id,title,selftext,author,score,subreddit,over_18,spoiler',
     }).toString()
-    if (attempt < 2) {
-      const before = Math.floor((earliest + Math.random() * (latest - earliest)) / 1000)
-      url.searchParams.set('before', String(before))
-    }
+    const end = attempt < 2 ? earliest + Math.random() * (latest - earliest) : Date.now()
+    const before = Math.floor(end / 1000)
+    url.searchParams.set('before', String(before))
+    url.searchParams.set('after', String(before - 7 * 86400))
     const request = new AbortController()
     const abort = () => request.abort()
-    signal.throwIfAborted()
+    if (signal.aborted) throw new DOMException('Request aborted', 'AbortError')
     signal.addEventListener('abort', abort, {once: true})
     const timeout = setTimeout(abort, 4000)
     try {
