@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "test:types": "tsc -p tsconfig.json",
-    "test": "npm run build",
+    "test": "node --test src/test/joke-cache.test.mjs && npm run build",
     "build": "npm run test:types && vite build --base=./ --outDir dist/site && npm run build:reddit",
     "build:reddit": "vite build --mode reddit --base=./ --outDir dist/client && esbuild src/server/index.ts --bundle --platform=node --format=cjs --outfile=dist/server/index.cjs",
     "playtest": "devvit playtest"
