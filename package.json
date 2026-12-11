@@ -14,7 +14,7 @@
     "test:browser": "playwright test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.10",
     "@devvit/web": "0.15.6",
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.2",
