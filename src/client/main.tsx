@@ -5,13 +5,14 @@ import {fetchJokes} from './fetch-jokes'
 import {drawJoke} from './joke-deck'
 import {Feedback} from './feedback'
 import {playRoom} from './room-audio'
-import {makeLine} from './voice'
+import {enableSpeechFromTap, speakLine} from './voice'
+import {castLaugh} from './laugh'
 import './stage.css'
 
 const cast = [
-  {key: 'husky', name: 'PunHusky', laugh: 'Huehuehuehue.'},
-  {key: 'mona', name: 'Mona Lisa', laugh: 'Ha. Ha. Ha.'},
-  {key: 'teddy', name: 'Teddy Roosevelt', laugh: 'Hahahahahaha.'},
+  {key: 'husky', name: 'PunHusky'},
+  {key: 'mona', name: 'Mona Lisa'},
+  {key: 'teddy', name: 'Teddy Roosevelt'},
 ] as const
 function AudienceMember({row, i}: {row: number; i: number}) {
   const [watching, setWatching] = useState(false)
@@ -149,6 +150,7 @@ function Club() {
     joke: undefined as Pick<Joke, 'setup' | 'punchline'> | undefined,
     actor: 0,
     phase: audioCheck,
+    laugh: '',
     previous: -1,
     retryingSet: false,
   })
@@ -161,11 +163,12 @@ function Club() {
   const masks = useRef<HTMLImageElement[]>([])
   const [prompt, setPrompt] = useState('')
   const retry = useRef<() => void>(() => {})
+  const activeVoice = useRef<() => void>(() => {})
   const roomContext = useRef<AudioContext | null>(null)
   const stage = useRef<HTMLElement>(null)
   const player = useRef<HTMLAudioElement>(null)
   const {joke, actor, phase} = show
-  const usherVisible = !departing && (phase === audioCheck || phase === usherExit || Boolean(prompt))
+  const usherVisible = !departing && (phase === audioCheck || phase === usherExit)
   const cameraEnabled = !usherVisible && !departing
   useEffect(() => {
     if (!cameraEnabled) return
@@ -226,9 +229,8 @@ function Club() {
     [],
   )
   const comic = cast[actor]!
-  const line = [joke?.setup, joke?.punchline, comic.laugh][phase]!
+  const line = [joke?.setup, joke?.punchline, show.laugh][phase]!
   useEffect(() => {
-    window.speechSynthesis?.getVoices()
     masks.current = portraits.flat().flatMap(({mask}) => {
       if (!mask) return []
       const image = new Image()
@@ -238,6 +240,13 @@ function Club() {
     requestSet()
     return () => controller.current?.abort()
   }, [])
+  const beforeDialogue = !departing && phase < 0
+  useEffect(() => {
+    if (!beforeDialogue) return
+    document.addEventListener('click', enableSpeechFromTap, {capture: true, once: true})
+    return () => document.removeEventListener('click', enableSpeechFromTap, true)
+  }, [beforeDialogue])
+  useEffect(() => () => activeVoice.current(), [])
   useEffect(() => {
     if (departing || phase === endOfSet) return
     if (phase === audioCheck) {
@@ -297,36 +306,12 @@ function Club() {
         audio.src = import.meta.env.BASE_URL + 'audio/applause.mp3'
         void audio.play().catch(() => {})
       }
-      let active = true
-      async function enter() {
-        if (phase === dimLights) {
-          const images =
-            stage.current!.querySelectorAll<HTMLImageElement>('.performer img')
-          try {
-            await Promise.all(
-              [...Array.from(images), ...masks.current].map(image =>
-                image.decode(),
-              ),
-            )
-          } catch {
-            if (active) {
-              setPrompt('Reload the stage')
-              retry.current = () => location.reload()
-            }
-            return
-          }
-        }
-        if (active)
-          setShow({...show, phase: phase === usherExit ? dimLights : -1})
-      }
+      // Portraits and masks preload independently. Artwork must never gate dialogue.
       const timer = window.setTimeout(
-        enter,
+        () => setShow({...show, phase: phase === usherExit ? dimLights : -1}),
         phase === usherExit ? usherWalkMs : dimMs,
       )
-      return () => {
-        active = false
-        clearTimeout(timer)
-      }
+      return () => clearTimeout(timer)
     }
     if (phase === -1) {
       let active = true
@@ -355,7 +340,7 @@ function Club() {
       }
     }
     let active = true
-    let speech: SpeechSynthesisUtterance | undefined
+    let stopSpeech = () => {}
     let timer: number
     let frame = 0
     function animateLaugh(start: number) {
@@ -372,7 +357,9 @@ function Club() {
       stage.current?.style.removeProperty('--laugh-turn')
     }
     function advance() {
-      if (phase < 2 || feedError) setShow({...show, phase: phase + 1})
+      setPrompt('')
+      if (phase === 1) setShow({...show, phase: 2, laugh: castLaugh(comic.key)})
+      else if (phase < 2 || feedError) setShow({...show, phase: phase + 1})
       else {
         setShow({
           ...show,
@@ -385,71 +372,40 @@ function Club() {
     }
     function play() {
       if (!active) return
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-        readLine()
-        return
-      }
-      speech = makeLine(line, comic.key)
-      speech.onstart = () => {
-        if (!active) return
-        setPrompt('')
+      clearTimeout(timer)
+      stopSpeech()
+      setPrompt('')
+      stopSpeech = speakLine(line, comic.key, () => {
         setCaptionedShow(show)
         if (phase === 2 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
           animateLaugh(performance.now())
-      }
-      speech.onend = () => {
-        if (!active) return
+      }, () => {
         stopMotion()
         timer = window.setTimeout(advance, [680, 380, 1650][phase])
-      }
-      speech.onerror = event => {
-        if (!active) return
+      }, () => {
         stopMotion()
-        if (event.error === 'not-allowed') setPrompt('Turn on sound')
-        else readLine()
-      }
-      retry.current = play
-      window.speechSynthesis.speak(speech)
-    }
-    function readLine() {
-      setCaptionedShow(show)
-      setPrompt('Voice unavailable · Continue')
-      retry.current = () => {
-        setPrompt('')
-        advance()
-      }
+        setCaptionedShow(null)
+        retry.current = play
+        setPrompt('Retry voice')
+      }, phase === 2)
+      activeVoice.current = stopSpeech
     }
     play()
     return () => {
       active = false
       clearTimeout(timer)
       stopMotion()
-      if (speech) {
-        speech.onstart = speech.onend = speech.onerror = null
-        window.speechSynthesis.cancel()
-      }
+      stopSpeech()
     }
   }, [show, actor, joke, line, phase, departing, comic.key, feedError])
   function leave() {
     if (departing) return
     player.current?.pause()
+    activeVoice.current()
     setExit('speaking')
-  }
-  useEffect(() => {
-    if (exit !== 'speaking') return
     const walk = () => setExit('walking')
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-      walk()
-      return
-    }
-    const speech = makeLine('Fuck this.', 'exit')
-    speech.onend = speech.onerror = walk
-    window.speechSynthesis.speak(speech)
-    return () => {
-      speech.onend = speech.onerror = null
-      window.speechSynthesis.cancel()
-    }
-  }, [exit])
+    activeVoice.current = speakLine('Fuck this.', 'exit', () => {}, walk, walk)
+  }
   useEffect(() => {
     if (exit !== 'walking') return
     const timer = window.setTimeout(() => {
@@ -537,10 +493,16 @@ function Club() {
             </button>
           </>
         ) : (
-          !departing && captionedShow === show && <p key={line}>{line}</p>
+          !departing && phase >= 0 && <>
+            {captionedShow === show && <p key={line}>{line}</p>}
+            {prompt && <>
+              <p>Voice playback is unavailable. The show is paused.</p>
+              <button onClick={() => retry.current()}>{prompt}</button>
+            </>}
+          </>
         )}
       </section>
-      {(show.previous >= 0 || phase === endOfSet) && !departing && (
+      {(show.previous >= 0 || phase === endOfSet || (phase >= 0 && Boolean(prompt))) && !departing && (
         <button className='leave' onClick={leave}>
           Stand up and leave
         </button>

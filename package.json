@@ -10,11 +10,13 @@
     "test": "node --test src/test/joke-cache.test.mjs && npm run build",
     "build": "npm run test:types && vite build --base=./ --outDir dist/site && npm run build:reddit",
     "build:reddit": "vite build --mode reddit --base=./ --outDir dist/client && esbuild src/server/index.ts --bundle --platform=node --format=cjs --outfile=dist/server/index.cjs",
-    "playtest": "devvit playtest"
+    "playtest": "devvit playtest",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
     "@devvit/web": "0.15.6",
+    "@playwright/test": "1.66.0",
     "@types/node": "24.19.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -27,6 +29,7 @@
     "node": ">=24.0.0"
   },
   "dependencies": {
+    "mespeak": "2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

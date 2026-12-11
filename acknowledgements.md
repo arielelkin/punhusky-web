@@ -3,6 +3,7 @@
 - Jokes by the authors of [r/3amjokes](https://www.reddit.com/r/3amjokes/), fetched through [Arctic Shift](https://github.com/ArthurHeitmann/arctic_shift) on the web and [Devvit](https://developers.reddit.com/) on Reddit.
 - Portraits from the [original PunHusky app](https://github.com/arielelkin/punhusky).
 - Sign lettering in [Audiowide by Astigmatic](https://fonts.google.com/specimen/Audiowide).
+- Cast speech uses [meSpeak](https://www.npmjs.com/package/mespeak) by Norbert Landsteiner, based on eSpeak and speak.js.
 
 ## Freesound recordings
 

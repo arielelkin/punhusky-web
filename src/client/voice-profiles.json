@@ -1,0 +1,6 @@
+{
+  "husky": {"voice": "en/en", "variant": "m3", "wordgap": 0, "pitch": 24, "speed": 150, "amplitude": 110},
+  "mona": {"voice": "en/mona", "variant": "", "wordgap": 0, "pitch": 72, "speed": 124, "amplitude": 110, "laughSpeed": 228},
+  "teddy": {"voice": "en/en-us", "variant": "m3", "wordgap": 0, "pitch": 0, "speed": 120, "amplitude": 110, "laughVoice": "de", "laughSpeed": 99},
+  "exit": {"voice": "en/en-us", "variant": "whisper", "wordgap": 1, "pitch": 63, "speed": 236, "amplitude": 140, "playbackRate": 0.76}
+}

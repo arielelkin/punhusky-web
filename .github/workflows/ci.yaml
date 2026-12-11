@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   test:
+    outputs:
+      site_digest: ${{ steps.site.outputs.digest }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,6 +29,21 @@ jobs:
       - name: Verify the standalone and Devvit builds
         run: npm test
 
+      - name: Install browser test engines
+        run: npx playwright install --with-deps chromium webkit
+      - name: Exercise playback in the production site build
+        run: npm run test:browser
+      - name: Keep browser traces on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playback-traces
+          path: test-results/
+          retention-days: 7
+
+      - name: Identify the tested homepage
+        id: site
+        run: echo "digest=$(sha256sum dist/site/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Package the website
         if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@v5
@@ -49,3 +66,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+      - name: Check that the public URL serves the tested homepage
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED: ${{ needs.test.outputs.site_digest }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 10 "${SITE_URL%/}/?release=$GITHUB_SHA" -o published.html &&
+              echo "$EXPECTED  published.html" | sha256sum --check --status; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
